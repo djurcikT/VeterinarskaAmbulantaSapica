@@ -1,0 +1,14 @@
+{
+    "name": "veterinarska-ambulanta",
+    "version": "1.0.0",
+    "description": "Veb-sajt veterinarske ambulante \"Šapica\"",
+    "main": "script.js",
+    "scripts": {
+        "start": "node script.js",
+        "dev": "node --watch script.js"
+    },
+    "dependencies": {
+        "better-sqlite3": "^11.8.1",
+        "express": "^4.21.2"
+    }
+}
