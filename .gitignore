@@ -1,0 +1,24 @@
+
+# Node.js
+node_modules/
+
+# Logovi
+npm-debug.log*
+yarn-debug.log*
+logs/
+*.log
+
+# Okruženje i tajni podaci
+.env
+.env.*
+
+# Sistemski fajlovi
+.DS_Store
+Thumbs.db
+
+# VS Code
+.vscode/
+
+# Baze podataka
+*.db-shm
+*.db-wal
