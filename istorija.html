@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="sr">
+    <head>
+        <meta charset="UTF-8" />
+        <meta
+            name="viewport"
+            content="width=device-width, initial-scale=1.0" />
+        <title>Istorija pregleda - Šapica</title>
+
+        <style>
+            body {
+                font-family: Arial, sans-serif;
+                background-color: #f5f7f5;
+                margin: 0;
+                padding: 20px;
+            }
+
+            header {
+                background-color: #39765a;
+                color: white;
+                padding: 20px;
+                border-radius: 8px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+
+            button {
+                background-color: white;
+                color: #39765a;
+                border: none;
+                padding: 10px 15px;
+                border-radius: 5px;
+                cursor: pointer;
+                font-weight: bold;
+            }
+
+            main {
+                max-width: 1000px;
+                margin: 25px auto;
+            }
+
+            .pregled {
+                background-color: white;
+                padding: 20px;
+                margin-bottom: 20px;
+                border-radius: 8px;
+                box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+            }
+
+            .pregled h3 {
+                color: #39765a;
+                margin-top: 0;
+            }
+
+            .pregled p {
+                line-height: 1.6;
+            }
+
+            .prazno {
+                text-align: center;
+                padding: 30px;
+                background: white;
+                border-radius: 8px;
+            }
+
+            .naslov-sekcije {
+                color: #39765a;
+            }
+        </style>
+    </head>
+
+    <body>
+        <header>
+            <h1>Šapica – Istorija pregleda</h1>
+
+            <button onclick="window.location.href = 'doktor.html'">
+                Nazad na panel
+            </button>
+        </header>
+
+        <main>
+            <h2 class="naslov-sekcije">Obavljeni pregledi</h2>
+
+            <div id="listaPregleda">Učitavanje pregleda...</div>
+        </main>
+
+        <script>
+            async function ucitajIstoriju() {
+                const provera = await fetch('/provera-prijave');
+                const doktor = await provera.json();
+
+                if (!doktor.prijavljen) {
+                    window.location.href = 'prijava.html';
+                    return;
+                }
+
+                const odgovor = await fetch('/istorija-pregleda');
+                const pregledi = await odgovor.json();
+
+                const lista =
+                    document.getElementById('listaPregleda');
+                lista.innerHTML = '';
+
+                if (pregledi.length === 0) {
+                    lista.innerHTML = `
+                <div class="prazno">
+                    <p>Još nema obavljenih pregleda.</p>
+                </div>
+            `;
+                    return;
+                }
+
+                pregledi.forEach((pregled) => {
+                    const kartica = document.createElement('div');
+                    kartica.className = 'pregled';
+
+                    const naslov = document.createElement('h3');
+                    naslov.textContent =
+                        pregled.imeZivotinje +
+                        ' - ' +
+                        pregled.vrstaZivotinje;
+
+                    const podaci = document.createElement('p');
+                    podaci.innerHTML = `
+                <strong>Vlasnik:</strong> ${pregled.ime} ${pregled.prezime}<br>
+                <strong>Datum:</strong> ${pregled.datum}<br>
+                <strong>Vreme:</strong> ${pregled.vreme}<br>
+                <strong>Cena:</strong> ${pregled.cena} RSD<br>
+                <strong>Opis problema:</strong> ${pregled.tekstProblema || 'Nije navedeno'}
+            `;
+
+                    const izvestaj = document.createElement('p');
+                    izvestaj.innerHTML = `
+                <strong>Dijagnoza:</strong> ${pregled.dijagnoza}<br>
+                <strong>Terapija:</strong> ${pregled.terapija || 'Nije navedena'}<br>
+                <strong>Napomena:</strong> ${pregled.napomena || 'Nema napomene'}
+            `;
+
+                    kartica.appendChild(naslov);
+                    kartica.appendChild(podaci);
+                    kartica.appendChild(izvestaj);
+
+                    lista.appendChild(kartica);
+                });
+            }
+
+            ucitajIstoriju();
+        </script>
+    </body>
+</html>

@@ -269,6 +269,47 @@ app.get('/moji-termini', proveriPrijavu, (req, res) => {
     }
 });
 
+// Istorija završenih pregleda za prijavljenog doktora.
+app.get('/istorija-pregleda', proveriPrijavu, (req, res) => {
+    try {
+        const pregledi = db
+            .prepare(
+                `
+            SELECT
+                TerminPregleda.idTerminPregleda,
+                TerminPregleda.datum,
+                TerminPregleda.vreme,
+                TerminPregleda.cena,
+                Pacijent.ime,
+                Pacijent.prezime,
+                Pacijent.imeZivotinje,
+                Pacijent.vrstaZivotinje,
+                Pacijent.tekstProblema,
+                IzvestajPregleda.dijagnoza,
+                IzvestajPregleda.terapija,
+                IzvestajPregleda.napomena
+            FROM TerminPregleda
+            JOIN Pacijent
+                ON TerminPregleda.idPacijenta = Pacijent.idPacijenta
+            JOIN IzvestajPregleda
+                ON TerminPregleda.idTerminPregleda = IzvestajPregleda.idTerminPregleda
+            WHERE TerminPregleda.idDoktora = ?
+              AND TerminPregleda.status = 'Obavljen'
+            ORDER BY TerminPregleda.datum DESC, TerminPregleda.vreme DESC
+        `,
+            )
+            .all(req.session.doktor.idDoktora);
+
+        res.json(pregledi);
+    } catch (greska) {
+        console.error('Greška pri učitavanju istorije:', greska);
+
+        res.status(500).json({
+            poruka: 'Nije moguće učitati istoriju pregleda.',
+        });
+    }
+});
+
 // Potvrđivanje zahteva za pregled.
 app.post('/zahtevi/:id/potvrdi', proveriPrijavu, (req, res) => {
     const idZahteva = Number(req.params.id);
