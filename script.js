@@ -1,5 +1,5 @@
 const meniDugme = document.getElementById('meniDugme');
-const glavniMeni = documentgetElementById('glavniMeni');
+const glavniMeni = document.getElementById('glavniMeni');
 
 meniDugme.addEventListener('click', function () {
     glavniMeni.classList.toggle('otvoren');
