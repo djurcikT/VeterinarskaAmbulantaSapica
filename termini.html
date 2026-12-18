@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="sr">
+    <head>
+        <meta charset="UTF-8" />
+        <meta
+            name="viewport"
+            content="width=device-width, initial-scale=1.0" />
+        <title>Zakazani pregledi - Šapica</title>
+
+        <style>
+            * {
+                box-sizing: border-box;
+            }
+
+            body {
+                margin: 0;
+                font-family: Arial, sans-serif;
+                background-color: #f3f6f4;
+                color: #333;
+            }
+
+            header {
+                background-color: #39765a;
+                color: white;
+                padding: 20px 5%;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 15px;
+            }
+
+            header button {
+                background-color: white;
+                color: #39765a;
+                border: none;
+                padding: 10px 18px;
+                border-radius: 6px;
+                cursor: pointer;
+                font-weight: bold;
+            }
+
+            main {
+                width: 90%;
+                max-width: 1100px;
+                margin: 35px auto;
+            }
+
+            h2 {
+                color: #39765a;
+            }
+
+            .termin {
+                background-color: white;
+                padding: 22px;
+                margin-bottom: 20px;
+                border-radius: 10px;
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            }
+
+            .termin h3 {
+                color: #39765a;
+                margin-top: 0;
+            }
+
+            .podaci {
+                display: grid;
+                grid-template-columns: repeat(
+                    auto-fit,
+                    minmax(220px, 1fr)
+                );
+                gap: 12px;
+            }
+
+            .podaci p {
+                margin: 5px 0;
+                overflow-wrap: anywhere;
+            }
+
+            .prazno {
+                background-color: white;
+                padding: 20px;
+                border-radius: 8px;
+            }
+
+            .cena {
+                color: #39765a;
+                font-weight: bold;
+            }
+
+            .forma-izvestaj {
+                margin-top: 20px;
+                padding-top: 15px;
+                border-top: 1px solid #ddd;
+            }
+
+            .forma-izvestaj label {
+                display: block;
+                margin: 12px 0 5px;
+                font-weight: bold;
+            }
+
+            .forma-izvestaj textarea {
+                display: block;
+                width: 100%;
+                max-width: 500px;
+                min-height: 70px;
+                padding: 10px;
+                border: 1px solid #ccc;
+                border-radius: 5px;
+                font-family: Arial, sans-serif;
+                font-size: 14px;
+                resize: vertical;
+            }
+
+            .dugme-zavrsi {
+                margin-top: 15px;
+                padding: 11px 20px;
+                background-color: #39765a;
+                color: white;
+                border: none;
+                border-radius: 5px;
+                cursor: pointer;
+                font-weight: bold;
+            }
+
+            .dugme-zavrsi:hover {
+                opacity: 0.85;
+            }
+
+            @media (max-width: 600px) {
+                header {
+                    align-items: flex-start;
+                    flex-direction: column;
+                }
+            }
+        </style>
+    </head>
+
+    <body>
+        <header>
+            <h1>Šapica – Zakazani pregledi</h1>
+            <button onclick="window.location.href = 'doktor.html'">
+                Nazad na panel
+            </button>
+        </header>
+
+        <main>
+            <h2 id="dobrodoslica">Zakazani pregledi</h2>
+
+            <p id="poruka">Učitavanje pregleda...</p>
+
+            <div id="listaTermina"></div>
+        </main>
+
+        <script>
+            const dobrodoslica =
+                document.getElementById('dobrodoslica');
+            const poruka = document.getElementById('poruka');
+            const listaTermina =
+                document.getElementById('listaTermina');
+
+            // Provera prijave doktora.
+            async function ucitajTermine() {
+                try {
+                    const prijava = await fetch('/provera-prijave');
+                    const doktor = await prijava.json();
+
+                    if (!prijava.ok) {
+                        window.location.href = 'prijava.html';
+                        return;
+                    }
+
+                    dobrodoslica.textContent =
+                        'Zakazani pregledi – dr ' +
+                        doktor.doktor.ime +
+                        ' ' +
+                        doktor.doktor.prezime;
+
+                    // Učitavanje zakazanih pregleda.
+                    const odgovor = await fetch('/moji-termini');
+                    const termini = await odgovor.json();
+
+                    if (!odgovor.ok) {
+                        throw new Error(termini.poruka);
+                    }
+
+                    listaTermina.innerHTML = '';
+
+                    if (termini.length === 0) {
+                        poruka.textContent =
+                            'Trenutno nemate zakazanih pregleda.';
+                        poruka.className = 'prazno';
+                        return;
+                    }
+
+                    poruka.textContent =
+                        'Broj zakazanih pregleda: ' + termini.length;
+
+                    poruka.className = '';
+
+                    termini.forEach(function (termin) {
+                        const kartica = document.createElement('div');
+                        kartica.className = 'termin';
+
+                        const naslov = document.createElement('h3');
+
+                        naslov.textContent =
+                            'Pregled broj ' + termin.idTerminPregleda;
+
+                        const podaci = document.createElement('div');
+                        podaci.className = 'podaci';
+
+                        const informacije = [
+                            [
+                                'Vlasnik',
+                                termin.ime + ' ' + termin.prezime,
+                            ],
+                            ['Telefon', termin.telefon],
+                            ['Email', termin.email],
+                            ['Ime životinje', termin.imeZivotinje],
+                            [
+                                'Vrsta životinje',
+                                termin.vrstaZivotinje,
+                            ],
+                            ['Datum', termin.datum],
+                            ['Vreme', termin.vreme],
+                            ['Ordinacija', termin.naziv],
+                            [
+                                'Broj prostorije',
+                                termin.brojProstorije,
+                            ],
+                            ['Razlog pregleda', termin.tekstProblema],
+                        ];
+
+                        informacije.forEach(function (podatak) {
+                            const paragraf =
+                                document.createElement('p');
+
+                            const oznaka =
+                                document.createElement('strong');
+                            oznaka.textContent = podatak[0] + ': ';
+
+                            paragraf.appendChild(oznaka);
+
+                            paragraf.appendChild(
+                                document.createTextNode(
+                                    podatak[1] || 'Nije uneto',
+                                ),
+                            );
+
+                            podaci.appendChild(paragraf);
+                        });
+
+                        const cena = document.createElement('p');
+                        cena.className = 'cena';
+
+                        cena.textContent =
+                            'Cena pregleda: ' + termin.cena + ' RSD';
+
+                        // Formular za izveštaj o pregledu.
+                        const forma = document.createElement('div');
+                        forma.className = 'forma-izvestaj';
+
+                        const naslovForme =
+                            document.createElement('h3');
+                        naslovForme.textContent =
+                            'Izveštaj o pregledu';
+
+                        const labelDijagnoza =
+                            document.createElement('label');
+                        labelDijagnoza.textContent = 'Dijagnoza:';
+
+                        const unosDijagnoze =
+                            document.createElement('textarea');
+                        unosDijagnoze.placeholder =
+                            'Unesite dijagnozu...';
+                        unosDijagnoze.required = true;
+
+                        const labelTerapija =
+                            document.createElement('label');
+                        labelTerapija.textContent = 'Terapija:';
+
+                        const unosTerapije =
+                            document.createElement('textarea');
+                        unosTerapije.placeholder =
+                            'Unesite propisanu terapiju...';
+
+                        const labelNapomena =
+                            document.createElement('label');
+                        labelNapomena.textContent = 'Napomena:';
+
+                        const unosNapomene =
+                            document.createElement('textarea');
+                        unosNapomene.placeholder =
+                            'Dodatne napomene...';
+
+                        const dugmeZavrsi =
+                            document.createElement('button');
+                        dugmeZavrsi.textContent = 'Završi pregled';
+                        dugmeZavrsi.className = 'dugme-zavrsi';
+
+                        dugmeZavrsi.addEventListener(
+                            'click',
+                            async function () {
+                                if (!unosDijagnoze.value.trim()) {
+                                    alert(
+                                        'Molimo unesite dijagnozu.',
+                                    );
+                                    return;
+                                }
+
+                                const potvrda = confirm(
+                                    'Da li želite da završite ovaj pregled?',
+                                );
+
+                                if (!potvrda) {
+                                    return;
+                                }
+
+                                try {
+                                    const odgovor = await fetch(
+                                        '/termini/' +
+                                            termin.idTerminPregleda +
+                                            '/zavrsi',
+                                        {
+                                            method: 'POST',
+                                            headers: {
+                                                'Content-Type':
+                                                    'application/json',
+                                            },
+                                            body: JSON.stringify({
+                                                dijagnoza:
+                                                    unosDijagnoze.value,
+                                                terapija:
+                                                    unosTerapije.value,
+                                                napomena:
+                                                    unosNapomene.value,
+                                            }),
+                                        },
+                                    );
+
+                                    const rezultat =
+                                        await odgovor.json();
+
+                                    if (!odgovor.ok) {
+                                        throw new Error(
+                                            rezultat.poruka,
+                                        );
+                                    }
+
+                                    alert(rezultat.poruka);
+
+                                    ucitajTermine();
+                                } catch (greska) {
+                                    alert(greska.message);
+                                }
+                            },
+                        );
+
+                        forma.appendChild(naslovForme);
+
+                        forma.appendChild(labelDijagnoza);
+                        forma.appendChild(unosDijagnoze);
+
+                        forma.appendChild(labelTerapija);
+                        forma.appendChild(unosTerapije);
+
+                        forma.appendChild(labelNapomena);
+                        forma.appendChild(unosNapomene);
+
+                        forma.appendChild(dugmeZavrsi);
+
+                        kartica.appendChild(naslov);
+                        kartica.appendChild(podaci);
+                        kartica.appendChild(cena);
+                        kartica.appendChild(forma);
+
+                        listaTermina.appendChild(kartica);
+                    });
+                } catch (greska) {
+                    poruka.textContent =
+                        greska.message ||
+                        'Greška pri učitavanju pregleda.';
+                }
+            }
+
+            ucitajTermine();
+        </script>
+    </body>
+</html>

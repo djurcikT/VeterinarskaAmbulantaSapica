@@ -203,6 +203,305 @@ app.get('/zahtevi', proveriPrijavu, (req, res) => {
     }
 });
 
+// Učitavanje ordinacija iz baze.
+app.get('/ordinacije', proveriPrijavu, (req, res) => {
+    try {
+        const ordinacije = db
+            .prepare(
+                `
+            SELECT idOrdinacija, naziv, brojProstorije
+            FROM Ordinacija
+            ORDER BY idOrdinacija
+        `,
+            )
+            .all();
+
+        res.json(ordinacije);
+    } catch (greska) {
+        console.error('Greška pri učitavanju ordinacija:', greska);
+
+        res.status(500).json({
+            poruka: 'Nije moguće učitati ordinacije.',
+        });
+    }
+});
+
+// Prikaz svih potvrđenih pregleda za prijavljenog doktora.
+app.get('/moji-termini', proveriPrijavu, (req, res) => {
+    try {
+        const termini = db
+            .prepare(
+                `
+            SELECT
+                TerminPregleda.idTerminPregleda,
+                TerminPregleda.datum,
+                TerminPregleda.vreme,
+                TerminPregleda.cena,
+                TerminPregleda.status,
+                Pacijent.ime,
+                Pacijent.prezime,
+                Pacijent.telefon,
+                Pacijent.email,
+                Pacijent.imeZivotinje,
+                Pacijent.vrstaZivotinje,
+                Pacijent.tekstProblema,
+                Ordinacija.naziv,
+                Ordinacija.brojProstorije
+            FROM TerminPregleda
+            JOIN Pacijent
+                ON TerminPregleda.idPacijenta = Pacijent.idPacijenta
+            JOIN Ordinacija
+                ON TerminPregleda.idOrdinacija = Ordinacija.idOrdinacija
+            WHERE TerminPregleda.idDoktora = ?
+              AND TerminPregleda.status = 'Potvrđen'
+            ORDER BY TerminPregleda.datum, TerminPregleda.vreme
+        `,
+            )
+            .all(req.session.doktor.idDoktora);
+
+        res.json(termini);
+    } catch (greska) {
+        console.error('Greška pri učitavanju termina:', greska);
+
+        res.status(500).json({
+            poruka: 'Nije moguće učitati zakazane preglede.',
+        });
+    }
+});
+
+// Potvrđivanje zahteva za pregled.
+app.post('/zahtevi/:id/potvrdi', proveriPrijavu, (req, res) => {
+    const idZahteva = Number(req.params.id);
+    const idOrdinacija = Number(req.body.idOrdinacija);
+    const cena = Number(req.body.cena);
+
+    if (
+        !Number.isInteger(idZahteva) ||
+        !Number.isInteger(idOrdinacija) ||
+        !Number.isFinite(cena) ||
+        cena < 0
+    ) {
+        return res.status(400).json({
+            poruka: 'Proverite izabranu ordinaciju i cenu.',
+        });
+    }
+
+    try {
+        const zahtev = db
+            .prepare(
+                `
+            SELECT datum, vreme, status
+            FROM TerminPregleda
+            WHERE idTerminPregleda = ?
+        `,
+            )
+            .get(idZahteva);
+
+        if (!zahtev || zahtev.status !== 'Na čekanju') {
+            return res.status(404).json({
+                poruka: 'Zahtev ne postoji ili je već obrađen.',
+            });
+        }
+
+        const ordinacija = db
+            .prepare(
+                `
+            SELECT idOrdinacija
+            FROM Ordinacija
+            WHERE idOrdinacija = ?
+        `,
+            )
+            .get(idOrdinacija);
+
+        if (!ordinacija) {
+            return res.status(400).json({
+                poruka: 'Izabrana ordinacija ne postoji.',
+            });
+        }
+
+        // Provera da li su doktor ili ordinacija već zauzeti.
+        const zauzetTermin = db
+            .prepare(
+                `
+            SELECT idTerminPregleda
+            FROM TerminPregleda
+            WHERE datum = ?
+              AND vreme = ?
+              AND status != 'Odbijen'
+              AND idTerminPregleda != ?
+              AND (
+                  idDoktora = ?
+                  OR idOrdinacija = ?
+              )
+            LIMIT 1
+        `,
+            )
+            .get(
+                zahtev.datum,
+                zahtev.vreme,
+                idZahteva,
+                req.session.doktor.idDoktora,
+                idOrdinacija,
+            );
+
+        if (zauzetTermin) {
+            return res.status(409).json({
+                poruka: 'Doktor ili ordinacija su već zauzeti u izabranom terminu.',
+            });
+        }
+
+        const rezultat = db
+            .prepare(
+                `
+            UPDATE TerminPregleda
+            SET idDoktora = ?,
+                idOrdinacija = ?,
+                cena = ?,
+                status = 'Potvrđen'
+            WHERE idTerminPregleda = ?
+              AND status = 'Na čekanju'
+        `,
+            )
+            .run(
+                req.session.doktor.idDoktora,
+                idOrdinacija,
+                cena,
+                idZahteva,
+            );
+
+        if (rezultat.changes === 0) {
+            return res.status(409).json({
+                poruka: 'Zahtev je već obrađen.',
+            });
+        }
+
+        res.json({
+            poruka: 'Pregled je uspešno potvrđen.',
+        });
+    } catch (greska) {
+        console.error('Greška pri potvrđivanju pregleda:', greska);
+
+        res.status(500).json({
+            poruka: 'Došlo je do greške pri potvrđivanju pregleda.',
+        });
+    }
+});
+
+// Odbijanje zahteva za pregled.
+app.post('/zahtevi/:id/odbij', proveriPrijavu, (req, res) => {
+    const idZahteva = Number(req.params.id);
+
+    if (!Number.isInteger(idZahteva)) {
+        return res.status(400).json({
+            poruka: 'Neispravan broj zahteva.',
+        });
+    }
+
+    try {
+        const rezultat = db
+            .prepare(
+                `
+            UPDATE TerminPregleda
+            SET status = 'Odbijen'
+            WHERE idTerminPregleda = ?
+              AND status = 'Na čekanju'
+        `,
+            )
+            .run(idZahteva);
+
+        if (rezultat.changes === 0) {
+            return res.status(404).json({
+                poruka: 'Zahtev ne postoji ili je već obrađen.',
+            });
+        }
+
+        res.json({
+            poruka: 'Zahtev je odbijen.',
+        });
+    } catch (greska) {
+        console.error('Greška pri odbijanju zahteva:', greska);
+
+        res.status(500).json({
+            poruka: 'Došlo je do greške pri odbijanju zahteva.',
+        });
+    }
+});
+
+// Čuvanje izveštaja i završavanje pregleda.
+app.post('/termini/:id/zavrsi', proveriPrijavu, (req, res) => {
+    const idTermina = Number(req.params.id);
+
+    const { dijagnoza, terapija, napomena } = req.body;
+
+    if (
+        !Number.isInteger(idTermina) ||
+        !dijagnoza ||
+        !dijagnoza.trim()
+    ) {
+        return res.status(400).json({
+            poruka: 'Morate uneti dijagnozu.',
+        });
+    }
+
+    try {
+        const zavrsiPregled = db.transaction(() => {
+            // Provera da li pregled pripada prijavljenom doktoru.
+            const termin = db
+                .prepare(
+                    `
+                SELECT idTerminPregleda
+                FROM TerminPregleda
+                WHERE idTerminPregleda = ?
+                  AND idDoktora = ?
+                  AND status = 'Potvrđen'
+            `,
+                )
+                .get(idTermina, req.session.doktor.idDoktora);
+
+            if (!termin) {
+                throw new Error(
+                    'Pregled ne postoji ili je već obrađen.',
+                );
+            }
+
+            // Čuvanje izveštaja.
+            db.prepare(
+                `
+                INSERT INTO IzvestajPregleda
+                (idTerminPregleda, dijagnoza, terapija, napomena)
+                VALUES (?, ?, ?, ?)
+            `,
+            ).run(
+                idTermina,
+                dijagnoza.trim(),
+                terapija || '',
+                napomena || '',
+            );
+
+            // Promena statusa pregleda.
+            db.prepare(
+                `
+                UPDATE TerminPregleda
+                SET status = 'Obavljen'
+                WHERE idTerminPregleda = ?
+            `,
+            ).run(idTermina);
+        });
+
+        zavrsiPregled();
+
+        res.json({
+            poruka: 'Pregled je uspešno završen i izveštaj je sačuvan.',
+        });
+    } catch (greska) {
+        console.error('Greška pri završavanju pregleda:', greska);
+
+        res.status(400).json({
+            poruka: greska.message || 'Greška pri čuvanju izveštaja.',
+        });
+    }
+});
+
 // Prijava doktora.
 app.post('/prijava', (req, res) => {
     const { email, lozinka } = req.body;

@@ -11,14 +11,12 @@
             * {
                 box-sizing: border-box;
             }
-
             body {
                 margin: 0;
                 font-family: Arial, sans-serif;
                 background-color: #f3f6f4;
                 color: #333;
             }
-
             header {
                 background-color: #39765a;
                 color: white;
@@ -29,11 +27,9 @@
                 flex-wrap: wrap;
                 gap: 15px;
             }
-
             header h1 {
                 margin: 0;
             }
-
             header button {
                 background-color: white;
                 color: #39765a;
@@ -43,17 +39,14 @@
                 cursor: pointer;
                 font-weight: bold;
             }
-
             main {
                 width: 90%;
                 max-width: 1100px;
                 margin: 35px auto;
             }
-
             h2 {
                 color: #39765a;
             }
-
             .zahtev {
                 background-color: white;
                 padding: 22px;
@@ -61,12 +54,10 @@
                 border-radius: 10px;
                 box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
             }
-
             .zahtev h3 {
                 color: #39765a;
                 margin-top: 0;
             }
-
             .podaci {
                 display: grid;
                 grid-template-columns: repeat(
@@ -75,12 +66,10 @@
                 );
                 gap: 12px;
             }
-
             .podaci p {
                 margin: 5px 0;
                 overflow-wrap: anywhere;
             }
-
             .status {
                 display: inline-block;
                 background-color: #fff0c2;
@@ -90,21 +79,60 @@
                 font-size: 13px;
                 font-weight: bold;
             }
-
             #poruka {
                 margin: 20px 0;
             }
-
             .greska {
                 color: red;
             }
-
             .prazno {
                 background-color: white;
                 padding: 20px;
                 border-radius: 8px;
             }
-
+            .forma-potvrde {
+                margin-top: 20px;
+                padding-top: 15px;
+                border-top: 1px solid #ddd;
+            }
+            .forma-potvrde label {
+                display: block;
+                margin: 12px 0 5px;
+                font-weight: bold;
+            }
+            .forma-potvrde select,
+            .forma-potvrde input {
+                width: 100%;
+                max-width: 350px;
+                padding: 10px;
+                border: 1px solid #ccc;
+                border-radius: 5px;
+                font-size: 15px;
+            }
+            .dugmad {
+                display: flex;
+                gap: 10px;
+                margin-top: 18px;
+                flex-wrap: wrap;
+            }
+            .dugmad button {
+                padding: 10px 18px;
+                border: none;
+                border-radius: 5px;
+                cursor: pointer;
+                font-weight: bold;
+            }
+            .dugmePotvrdi {
+                background-color: #39765a;
+                color: white;
+            }
+            .dugmeOdbij {
+                background-color: #c94c4c;
+                color: white;
+            }
+            .dugmad button:hover {
+                opacity: 0.85;
+            }
             @media (max-width: 600px) {
                 header {
                     align-items: flex-start;
@@ -122,6 +150,20 @@
 
         <main>
             <h2 id="dobrodoslica">Dobro došli!</h2>
+
+            <button
+                onclick="window.location.href = 'termini.html'"
+                style="
+                    background-color: #39765a;
+                    color: white;
+                    padding: 12px 20px;
+                    border: none;
+                    border-radius: 6px;
+                    cursor: pointer;
+                    margin-bottom: 20px;
+                ">
+                Moji zakazani pregledi
+            </button>
 
             <h2>Pristigli zahtevi za pregled</h2>
 
@@ -164,9 +206,20 @@
                 }
             }
 
-            // Učitavanje zahteva iz baze.
             async function ucitajZahteve() {
                 try {
+                    // Učitavanje ordinacija iz baze.
+                    const odgovorOrdinacije =
+                        await fetch('/ordinacije');
+                    const ordinacije = await odgovorOrdinacije.json();
+
+                    if (!odgovorOrdinacije.ok) {
+                        throw new Error(
+                            'Greška pri učitavanju ordinacija.',
+                        );
+                    }
+
+                    // Učitavanje zahteva za pregled.
                     const odgovor = await fetch('/zahtevi');
                     const zahtevi = await odgovor.json();
 
@@ -237,9 +290,179 @@
                             podaci.appendChild(paragraf);
                         });
 
+                        // Formular za potvrdu pregleda.
+                        const forma = document.createElement('div');
+                        forma.className = 'forma-potvrde';
+
+                        const labelOrdinacija =
+                            document.createElement('label');
+                        labelOrdinacija.textContent =
+                            'Izaberite ordinaciju:';
+
+                        const izborOrdinacije =
+                            document.createElement('select');
+
+                        const pocetnaOpcija =
+                            document.createElement('option');
+                        pocetnaOpcija.value = '';
+                        pocetnaOpcija.textContent =
+                            'Izaberite ordinaciju';
+                        izborOrdinacije.appendChild(pocetnaOpcija);
+
+                        ordinacije.forEach(function (ordinacija) {
+                            const opcija =
+                                document.createElement('option');
+
+                            opcija.value = ordinacija.idOrdinacija;
+                            opcija.textContent =
+                                ordinacija.naziv +
+                                ' - prostorija ' +
+                                ordinacija.brojProstorije;
+
+                            izborOrdinacije.appendChild(opcija);
+                        });
+
+                        const labelCena =
+                            document.createElement('label');
+                        labelCena.textContent =
+                            'Cena pregleda (RSD):';
+
+                        const unosCene =
+                            document.createElement('input');
+                        unosCene.type = 'number';
+                        unosCene.min = '1';
+                        unosCene.placeholder =
+                            'Unesite cenu pregleda';
+
+                        // Dugmad.
+                        const dugmad = document.createElement('div');
+                        dugmad.className = 'dugmad';
+
+                        const dugmePotvrdi =
+                            document.createElement('button');
+                        dugmePotvrdi.textContent = 'Potvrdi termin';
+                        dugmePotvrdi.className = 'dugmePotvrdi';
+
+                        const dugmeOdbij =
+                            document.createElement('button');
+                        dugmeOdbij.textContent = 'Odbij zahtev';
+                        dugmeOdbij.className = 'dugmeOdbij';
+
+                        // Potvrđivanje zahteva.
+                        dugmePotvrdi.addEventListener(
+                            'click',
+                            async function () {
+                                const idOrdinacija =
+                                    izborOrdinacije.value;
+                                const cena = unosCene.value;
+
+                                if (idOrdinacija === '') {
+                                    alert(
+                                        'Molimo izaberite ordinaciju.',
+                                    );
+                                    return;
+                                }
+
+                                if (
+                                    cena === '' ||
+                                    Number(cena) <= 0
+                                ) {
+                                    alert(
+                                        'Molimo unesite ispravnu cenu.',
+                                    );
+                                    return;
+                                }
+
+                                try {
+                                    const odgovor = await fetch(
+                                        '/zahtevi/' +
+                                            zahtev.idTerminPregleda +
+                                            '/potvrdi',
+                                        {
+                                            method: 'POST',
+                                            headers: {
+                                                'Content-Type':
+                                                    'application/json',
+                                            },
+                                            body: JSON.stringify({
+                                                idOrdinacija:
+                                                    idOrdinacija,
+                                                cena: cena,
+                                            }),
+                                        },
+                                    );
+
+                                    const rezultat =
+                                        await odgovor.json();
+
+                                    if (!odgovor.ok) {
+                                        throw new Error(
+                                            rezultat.poruka,
+                                        );
+                                    }
+
+                                    alert(rezultat.poruka);
+                                    ucitajZahteve();
+                                } catch (greska) {
+                                    alert(greska.message);
+                                }
+                            },
+                        );
+
+                        // Odbijanje zahteva.
+                        dugmeOdbij.addEventListener(
+                            'click',
+                            async function () {
+                                const potvrda = confirm(
+                                    'Da li ste sigurni da želite da odbijete ovaj zahtev?',
+                                );
+
+                                if (!potvrda) {
+                                    return;
+                                }
+
+                                try {
+                                    const odgovor = await fetch(
+                                        '/zahtevi/' +
+                                            zahtev.idTerminPregleda +
+                                            '/odbij',
+                                        {
+                                            method: 'POST',
+                                        },
+                                    );
+
+                                    const rezultat =
+                                        await odgovor.json();
+
+                                    if (!odgovor.ok) {
+                                        throw new Error(
+                                            rezultat.poruka,
+                                        );
+                                    }
+
+                                    alert(rezultat.poruka);
+                                    ucitajZahteve();
+                                } catch (greska) {
+                                    alert(greska.message);
+                                }
+                            },
+                        );
+
+                        // Sastavljanje formulara.
+                        forma.appendChild(labelOrdinacija);
+                        forma.appendChild(izborOrdinacije);
+                        forma.appendChild(labelCena);
+                        forma.appendChild(unosCene);
+
+                        dugmad.appendChild(dugmePotvrdi);
+                        dugmad.appendChild(dugmeOdbij);
+
+                        forma.appendChild(dugmad);
+
                         kartica.appendChild(naslov);
                         kartica.appendChild(status);
                         kartica.appendChild(podaci);
+                        kartica.appendChild(forma);
 
                         listaZahteva.appendChild(kartica);
                     });
