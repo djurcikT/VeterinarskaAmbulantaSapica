@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="sr">
+    <head>
+        <meta charset="UTF-8" />
+        <meta
+            name="viewport"
+            content="width=device-width, initial-scale=1.0" />
+        <title>Doktorski panel - Šapica</title>
+
+        <style>
+            * {
+                box-sizing: border-box;
+            }
+
+            body {
+                margin: 0;
+                font-family: Arial, sans-serif;
+                background-color: #f3f6f4;
+                color: #333;
+            }
+
+            header {
+                background-color: #39765a;
+                color: white;
+                padding: 20px 5%;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 15px;
+            }
+
+            header h1 {
+                margin: 0;
+            }
+
+            header button {
+                background-color: white;
+                color: #39765a;
+                border: none;
+                padding: 10px 18px;
+                border-radius: 6px;
+                cursor: pointer;
+                font-weight: bold;
+            }
+
+            main {
+                width: 90%;
+                max-width: 1100px;
+                margin: 35px auto;
+            }
+
+            h2 {
+                color: #39765a;
+            }
+
+            .zahtev {
+                background-color: white;
+                padding: 22px;
+                margin-bottom: 20px;
+                border-radius: 10px;
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+            }
+
+            .zahtev h3 {
+                color: #39765a;
+                margin-top: 0;
+            }
+
+            .podaci {
+                display: grid;
+                grid-template-columns: repeat(
+                    auto-fit,
+                    minmax(220px, 1fr)
+                );
+                gap: 12px;
+            }
+
+            .podaci p {
+                margin: 5px 0;
+                overflow-wrap: anywhere;
+            }
+
+            .status {
+                display: inline-block;
+                background-color: #fff0c2;
+                color: #8a6500;
+                padding: 6px 12px;
+                border-radius: 20px;
+                font-size: 13px;
+                font-weight: bold;
+            }
+
+            #poruka {
+                margin: 20px 0;
+            }
+
+            .greska {
+                color: red;
+            }
+
+            .prazno {
+                background-color: white;
+                padding: 20px;
+                border-radius: 8px;
+            }
+
+            @media (max-width: 600px) {
+                header {
+                    align-items: flex-start;
+                    flex-direction: column;
+                }
+            }
+        </style>
+    </head>
+
+    <body>
+        <header>
+            <h1>Šapica – Doktorski panel</h1>
+            <button id="dugmeOdjava">Odjavi se</button>
+        </header>
+
+        <main>
+            <h2 id="dobrodoslica">Dobro došli!</h2>
+
+            <h2>Pristigli zahtevi za pregled</h2>
+
+            <p id="poruka">Učitavanje zahteva...</p>
+
+            <div id="listaZahteva"></div>
+        </main>
+
+        <script>
+            const dobrodoslica =
+                document.getElementById('dobrodoslica');
+            const listaZahteva =
+                document.getElementById('listaZahteva');
+            const poruka = document.getElementById('poruka');
+            const dugmeOdjava =
+                document.getElementById('dugmeOdjava');
+
+            // Provera prijave i učitavanje podataka o doktoru.
+            async function ucitajPanel() {
+                try {
+                    const odgovor = await fetch('/provera-prijave');
+                    const rezultat = await odgovor.json();
+
+                    if (!odgovor.ok) {
+                        window.location.href = 'prijava.html';
+                        return;
+                    }
+
+                    dobrodoslica.textContent =
+                        'Dobro došli, dr ' +
+                        rezultat.doktor.ime +
+                        ' ' +
+                        rezultat.doktor.prezime;
+
+                    ucitajZahteve();
+                } catch (greska) {
+                    poruka.textContent =
+                        'Greška pri povezivanju sa serverom.';
+                    poruka.className = 'greska';
+                }
+            }
+
+            // Učitavanje zahteva iz baze.
+            async function ucitajZahteve() {
+                try {
+                    const odgovor = await fetch('/zahtevi');
+                    const zahtevi = await odgovor.json();
+
+                    if (!odgovor.ok) {
+                        throw new Error(zahtevi.poruka);
+                    }
+
+                    listaZahteva.innerHTML = '';
+
+                    if (zahtevi.length === 0) {
+                        poruka.textContent =
+                            'Trenutno nema zahteva na čekanju.';
+                        poruka.className = 'prazno';
+                        return;
+                    }
+
+                    poruka.textContent =
+                        'Broj zahteva na čekanju: ' + zahtevi.length;
+                    poruka.className = '';
+
+                    zahtevi.forEach(function (zahtev) {
+                        const kartica = document.createElement('div');
+                        kartica.className = 'zahtev';
+
+                        const naslov = document.createElement('h3');
+                        naslov.textContent =
+                            'Zahtev broj ' + zahtev.idTerminPregleda;
+
+                        const status = document.createElement('span');
+                        status.className = 'status';
+                        status.textContent = zahtev.status;
+
+                        const podaci = document.createElement('div');
+                        podaci.className = 'podaci';
+
+                        const informacije = [
+                            [
+                                'Vlasnik',
+                                zahtev.ime + ' ' + zahtev.prezime,
+                            ],
+                            ['Telefon', zahtev.telefon],
+                            ['Email', zahtev.email],
+                            ['Ime životinje', zahtev.imeZivotinje],
+                            [
+                                'Vrsta životinje',
+                                zahtev.vrstaZivotinje,
+                            ],
+                            ['Datum pregleda', zahtev.datum],
+                            ['Željeno vreme', zahtev.vreme],
+                            ['Razlog dolaska', zahtev.tekstProblema],
+                        ];
+
+                        informacije.forEach(function (podatak) {
+                            const paragraf =
+                                document.createElement('p');
+
+                            const oznaka =
+                                document.createElement('strong');
+                            oznaka.textContent = podatak[0] + ': ';
+
+                            paragraf.appendChild(oznaka);
+                            paragraf.appendChild(
+                                document.createTextNode(
+                                    podatak[1] || 'Nije uneto',
+                                ),
+                            );
+
+                            podaci.appendChild(paragraf);
+                        });
+
+                        kartica.appendChild(naslov);
+                        kartica.appendChild(status);
+                        kartica.appendChild(podaci);
+
+                        listaZahteva.appendChild(kartica);
+                    });
+                } catch (greska) {
+                    poruka.textContent =
+                        greska.message ||
+                        'Greška pri učitavanju zahteva.';
+                    poruka.className = 'greska';
+                }
+            }
+
+            // Odjava doktora.
+            dugmeOdjava.addEventListener('click', async function () {
+                try {
+                    const odgovor = await fetch('/odjava', {
+                        method: 'POST',
+                    });
+
+                    if (!odgovor.ok) {
+                        throw new Error('Odjava nije uspela.');
+                    }
+
+                    window.location.href = 'prijava.html';
+                } catch (greska) {
+                    poruka.textContent = greska.message;
+                    poruka.className = 'greska';
+                }
+            });
+
+            // Pokretanje panela.
+            ucitajPanel();
+        </script>
+    </body>
+</html>

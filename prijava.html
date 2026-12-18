@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="sr">
+    <head>
+        <meta charset="UTF-8" />
+        <meta
+            name="viewport"
+            content="width=device-width, initial-scale=1.0" />
+        <title>Prijava doktora - Šapica</title>
+
+        <style>
+            * {
+                box-sizing: border-box;
+            }
+
+            body {
+                margin: 0;
+                font-family: Arial, sans-serif;
+                background-color: #f3f6f4;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                min-height: 100vh;
+            }
+
+            .kontejner {
+                width: 90%;
+                max-width: 400px;
+                background-color: white;
+                padding: 35px;
+                border-radius: 12px;
+                box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            }
+
+            h1 {
+                text-align: center;
+                color: #39765a;
+                margin-bottom: 10px;
+            }
+
+            .opis {
+                text-align: center;
+                color: #666;
+                margin-bottom: 25px;
+            }
+
+            label {
+                display: block;
+                margin-bottom: 7px;
+                font-weight: bold;
+            }
+
+            input {
+                width: 100%;
+                padding: 12px;
+                margin-bottom: 18px;
+                border: 1px solid #ccc;
+                border-radius: 6px;
+                font-size: 15px;
+            }
+
+            button {
+                width: 100%;
+                padding: 13px;
+                background-color: #39765a;
+                color: white;
+                border: none;
+                border-radius: 6px;
+                font-size: 16px;
+                cursor: pointer;
+            }
+
+            button:hover {
+                background-color: #2d6048;
+            }
+
+            #poruka {
+                text-align: center;
+                margin-top: 15px;
+                font-size: 14px;
+            }
+
+            .greska {
+                color: red;
+            }
+
+            .uspeh {
+                color: green;
+            }
+
+            .povratak {
+                display: block;
+                text-align: center;
+                margin-top: 20px;
+                color: #39765a;
+                text-decoration: none;
+            }
+        </style>
+    </head>
+
+    <body>
+        <div class="kontejner">
+            <h1>Šapica</h1>
+
+            <p class="opis">Prijava za zaposlene u ambulanti</p>
+
+            <form id="formaPrijava">
+                <label for="email">Email adresa</label>
+                <input
+                    type="email"
+                    id="email"
+                    required
+                    placeholder="Unesite email" />
+
+                <label for="lozinka">Lozinka</label>
+                <input
+                    type="password"
+                    id="lozinka"
+                    required
+                    placeholder="Unesite lozinku" />
+
+                <button
+                    type="submit"
+                    id="dugmePrijava">
+                    Prijavi se
+                </button>
+            </form>
+
+            <p id="poruka"></p>
+
+            <a
+                href="index.html"
+                class="povratak">
+                Povratak na početnu stranu
+            </a>
+        </div>
+
+        <script>
+            const forma = document.getElementById('formaPrijava');
+            const poruka = document.getElementById('poruka');
+            const dugme = document.getElementById('dugmePrijava');
+
+            forma.addEventListener('submit', async function (event) {
+                event.preventDefault();
+
+                const email = document.getElementById('email').value;
+                const lozinka =
+                    document.getElementById('lozinka').value;
+
+                poruka.textContent = 'Provera podataka...';
+                poruka.className = '';
+
+                dugme.disabled = true;
+
+                try {
+                    const odgovor = await fetch('/prijava', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            email: email,
+                            lozinka: lozinka,
+                        }),
+                    });
+
+                    const rezultat = await odgovor.json();
+
+                    if (!odgovor.ok) {
+                        throw new Error(rezultat.poruka);
+                    }
+
+                    poruka.textContent =
+                        'Uspešna prijava! Otvaranje panela...';
+
+                    poruka.className = 'uspeh';
+
+                    setTimeout(function () {
+                        window.location.href = 'doktor.html';
+                    }, 1000);
+                } catch (greska) {
+                    poruka.textContent = greska.message;
+                    poruka.className = 'greska';
+                } finally {
+                    dugme.disabled = false;
+                }
+            });
+        </script>
+    </body>
+</html>
