@@ -567,6 +567,27 @@ footer p {
     font-size: 10px;
     color: #bdc9c2;
 }
+
+.poruka-forme {
+    margin-top: 15px;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 1.5;
+}
+.poruka-forme.uspeh {
+    background-color: #e5f5e9;
+    color: #267442;
+}
+.poruka-forme.greska {
+    background-color: #fde8e8;
+    color: #b42318;
+}
+.dugme-posalji:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
 @media (max-width: 800px) {
     .meni {
         gap: 17px;
