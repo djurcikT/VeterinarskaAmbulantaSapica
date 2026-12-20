@@ -7,14 +7,12 @@ const session = require('express-session');
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 
-// Povezivanje sa bazom podataka.
-const putanjaBaze = process.env.DB_PATH || path.join(__dirname, 'ambulanta.db');
+const putanjaBaze =
+    process.env.DB_PATH || path.join(__dirname, 'ambulanta.db');
 const db = new Database(putanjaBaze);
 
-// Uključivanje provere stranih ključeva.
 db.pragma('foreign_keys = ON');
 
-// Hashiranje postojećih lozinki koje još nisu zaštićene.
 const doktori = db
     .prepare('SELECT idDoktora, lozinka FROM Doktor')
     .all();
@@ -32,11 +30,9 @@ doktori.forEach((doktor) => {
     }
 });
 
-// Omogućavanje prijema podataka iz formulara.
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 
-// Pamćenje prijavljenog doktora.
 app.use(
     session({
         secret: 'sapica-tajni-kljuc-za-sesiju-2026',
@@ -51,7 +47,6 @@ app.use(
     }),
 );
 
-// Slanje zahteva za pregled.
 app.post('/zakazivanje', (req, res) => {
     const {
         imeVlasnika,
@@ -64,7 +59,6 @@ app.post('/zakazivanje', (req, res) => {
         razlogPregleda,
     } = req.body;
 
-    // Provera obaveznih polja.
     if (
         !imeVlasnika ||
         !telefon ||
@@ -79,7 +73,6 @@ app.post('/zakazivanje', (req, res) => {
         });
     }
 
-    // Provera formata datuma i vremena.
     if (
         !/^\d{4}-\d{2}-\d{2}$/.test(datumPregleda) ||
         !/^\d{2}:\d{2}$/.test(vremePregleda)
@@ -90,14 +83,11 @@ app.post('/zakazivanje', (req, res) => {
     }
 
     try {
-        // Upisivanje pacijenta i zahteva u bazu.
         const sacuvajZahtev = db.transaction(() => {
-            // Razdvajanje imena i prezimena vlasnika.
             const deloviImena = imeVlasnika.trim().split(/\s+/);
             const ime = deloviImena.shift();
             const prezime = deloviImena.join(' ');
 
-            // Čuvanje podataka o pacijentu.
             const unosPacijenta = db.prepare(`
                 INSERT INTO Pacijent
                 (ime, prezime, email, telefon,
@@ -115,8 +105,6 @@ app.post('/zakazivanje', (req, res) => {
                 razlogPregleda,
             );
 
-            // Čuvanje zahteva za pregled.
-            // Doktor, ordinacija i cena se određuju naknadno.
             const unosTermina = db.prepare(`
                 INSERT INTO TerminPregleda
                 (datum, vreme, cena, idPacijenta,
@@ -147,7 +135,6 @@ app.post('/zakazivanje', (req, res) => {
     }
 });
 
-// Provera da li je doktor prijavljen.
 function proveriPrijavu(req, res, next) {
     if (!req.session.doktor) {
         return res.status(401).json({
@@ -158,7 +145,6 @@ function proveriPrijavu(req, res, next) {
     next();
 }
 
-// Provera podataka o trenutno prijavljenom doktoru.
 app.get('/provera-prijave', proveriPrijavu, (req, res) => {
     res.json({
         prijavljen: true,
@@ -166,7 +152,6 @@ app.get('/provera-prijave', proveriPrijavu, (req, res) => {
     });
 });
 
-// Prikaz svih zahteva koji čekaju obradu.
 app.get('/zahtevi', proveriPrijavu, (req, res) => {
     try {
         const zahtevi = db
@@ -203,7 +188,6 @@ app.get('/zahtevi', proveriPrijavu, (req, res) => {
     }
 });
 
-// Učitavanje ordinacija iz baze.
 app.get('/ordinacije', proveriPrijavu, (req, res) => {
     try {
         const ordinacije = db
@@ -226,7 +210,6 @@ app.get('/ordinacije', proveriPrijavu, (req, res) => {
     }
 });
 
-// Prikaz svih potvrđenih pregleda za prijavljenog doktora.
 app.get('/moji-termini', proveriPrijavu, (req, res) => {
     try {
         const termini = db
@@ -269,7 +252,6 @@ app.get('/moji-termini', proveriPrijavu, (req, res) => {
     }
 });
 
-// Istorija završenih pregleda za prijavljenog doktora.
 app.get('/istorija-pregleda', proveriPrijavu, (req, res) => {
     try {
         const pregledi = db
@@ -310,7 +292,6 @@ app.get('/istorija-pregleda', proveriPrijavu, (req, res) => {
     }
 });
 
-// Potvrđivanje zahteva za pregled.
 app.post('/zahtevi/:id/potvrdi', proveriPrijavu, (req, res) => {
     const idZahteva = Number(req.params.id);
     const idOrdinacija = Number(req.body.idOrdinacija);
@@ -360,7 +341,6 @@ app.post('/zahtevi/:id/potvrdi', proveriPrijavu, (req, res) => {
             });
         }
 
-        // Provera da li su doktor ili ordinacija već zauzeti.
         const zauzetTermin = db
             .prepare(
                 `
@@ -428,7 +408,6 @@ app.post('/zahtevi/:id/potvrdi', proveriPrijavu, (req, res) => {
     }
 });
 
-// Odbijanje zahteva za pregled.
 app.post('/zahtevi/:id/odbij', proveriPrijavu, (req, res) => {
     const idZahteva = Number(req.params.id);
 
@@ -468,7 +447,6 @@ app.post('/zahtevi/:id/odbij', proveriPrijavu, (req, res) => {
     }
 });
 
-// Čuvanje izveštaja i završavanje pregleda.
 app.post('/termini/:id/zavrsi', proveriPrijavu, (req, res) => {
     const idTermina = Number(req.params.id);
 
@@ -486,7 +464,6 @@ app.post('/termini/:id/zavrsi', proveriPrijavu, (req, res) => {
 
     try {
         const zavrsiPregled = db.transaction(() => {
-            // Provera da li pregled pripada prijavljenom doktoru.
             const termin = db
                 .prepare(
                     `
@@ -505,7 +482,6 @@ app.post('/termini/:id/zavrsi', proveriPrijavu, (req, res) => {
                 );
             }
 
-            // Čuvanje izveštaja.
             db.prepare(
                 `
                 INSERT INTO IzvestajPregleda
@@ -519,7 +495,6 @@ app.post('/termini/:id/zavrsi', proveriPrijavu, (req, res) => {
                 napomena || '',
             );
 
-            // Promena statusa pregleda.
             db.prepare(
                 `
                 UPDATE TerminPregleda
@@ -543,7 +518,6 @@ app.post('/termini/:id/zavrsi', proveriPrijavu, (req, res) => {
     }
 });
 
-// Prijava doktora.
 app.post('/prijava', (req, res) => {
     const { email, lozinka } = req.body;
 
@@ -589,7 +563,6 @@ app.post('/prijava', (req, res) => {
     }
 });
 
-// Odjava doktora.
 app.post('/odjava', (req, res) => {
     req.session.destroy((greska) => {
         if (greska) {
@@ -606,12 +579,10 @@ app.post('/odjava', (req, res) => {
     });
 });
 
-// Zaštita stranice doktorskog panela.
 app.get('/doktor.html', proveriPrijavu, (req, res) => {
     res.sendFile(path.join(__dirname, 'doktor.html'));
 });
 
-// Omogućavanje pristupa ostalim javnim fajlovima.
 app.use(express.static(__dirname));
 
 // Pokretanje servera.
