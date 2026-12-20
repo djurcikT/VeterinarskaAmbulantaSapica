@@ -5,10 +5,10 @@ const bcrypt = require('bcryptjs');
 const session = require('express-session');
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT || 3000);
 
 // Povezivanje sa bazom podataka.
-const putanjaBaze = path.join(__dirname, 'ambulanta.db');
+const putanjaBaze = process.env.DB_PATH || path.join(__dirname, 'ambulanta.db');
 const db = new Database(putanjaBaze);
 
 // Uključivanje provere stranih ključeva.
